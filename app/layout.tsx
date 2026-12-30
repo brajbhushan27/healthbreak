@@ -1,26 +1,36 @@
 import type { Metadata } from "next";
-import { Roboto } from "next/font/google";
+import { Archivo, Bodoni_Moda } from "next/font/google";
+import SmoothScroll from "./component/SmoothScroll";
 import "./globals.css";
 
-const roboto = Roboto({
-  weight: ["300", "400", "500", "700", "900"],
+const archivo = Archivo({
+  subsets: ["latin", "latin-ext"],
+  variable: "--font-archivo",
+  display: "swap",
+});
+
+const bodoni = Bodoni_Moda({
   subsets: ["latin"],
-  variable: "--font-roboto",
+  variable: "--font-bodoni",
   display: "swap",
 });
 
 export const metadata: Metadata = {
-  title: "Healthy Break",
-  description: "Artisan Sandwiches, Juices & Esports Arena",
+  title: "Healthy Break | Flame-grilled sourdough in Agra",
+  description:
+    "72-hour sourdough, house-smoked meats and farm produce, grilled over open flame. Order ahead on WhatsApp.",
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html
       lang="en"
-      className={`${roboto.variable} ${roboto.className} h-full antialiased`}
+      className={`${archivo.variable} ${bodoni.variable} antialiased`}
     >
-      <body className="min-h-full flex flex-col">{children}</body>
+      <body>
+        <SmoothScroll />
+        {children}
+      </body>
     </html>
   );
 }
