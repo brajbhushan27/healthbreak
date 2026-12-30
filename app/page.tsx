@@ -2,8 +2,11 @@
 
 import React, { useEffect, useMemo, useState } from 'react';
 import Image from 'next/image';
-import { Menu, Minus, Plus, Trash2, X } from 'lucide-react';
+import { ScrollTrigger } from 'gsap/ScrollTrigger';
+import { Menu, Minus, Navigation, Plus, Trash2, X } from 'lucide-react';
 import { useLenis } from 'lenis/react';
+import BreakBuilder from './component/BreakBuilder';
+import CraftTimeline from './component/CraftTimeline';
 import SandwichHero from './component/SandwichHero';
 
 // --- Strict TypeScript Interfaces ---
@@ -58,6 +61,8 @@ const SHOP_ADDRESS = 'Fatehabad Road, Agra (full address coming soon)';
 const SHOP_HOURS = 'Daily, 8:00 AM – 10:30 PM';
 
 const BRAND = 'Healthy Break';
+
+const DIRECTIONS_URL = 'https://www.google.com/maps/search/?api=1&query=Fatehabad+Road%2C+Agra';
 
 const NAV_LINKS = [
   { href: '#menu', label: 'Menu' },
@@ -258,25 +263,25 @@ const CRAFT_STEPS = [
     title: 'Ferment',
     body: 'Our sourdough gets 72 hours. The long rise is where the blistered crust and the tang come from.',
     image: '/layer-bread-top.png',
-    focus: '50% 85%',
+    shift: '-20.6%',
   },
   {
     title: 'Smoke',
     body: 'Meats are smoked in-house, folded by hand and laid under aged cheddar.',
     image: '/file_data_c0e281_1.png',
-    focus: '50% 45%',
+    shift: '3%',
   },
   {
     title: 'Slice',
     body: 'Tomatoes, onions and leaves come from local farms and are cut when you order.',
     image: '/uploaded_file_5d00ab_5.png',
-    focus: '50% 65%',
+    shift: '-7.5%',
   },
   {
     title: 'Grill',
     body: 'Butter on the outside, open flame underneath, until the bars are dark and the cheese gives.',
     image: '/17660696797902808126.png',
-    focus: '50% 5%',
+    shift: '22.4%',
   },
 ];
 
@@ -299,11 +304,35 @@ export default function HealthyBreakPage() {
   const [cart, setCart] = useState<CartItem[]>([]);
   const [isCartOpen, setIsCartOpen] = useState<boolean>(false);
   const [isNavOpen, setIsNavOpen] = useState<boolean>(false);
+  const [isBarHidden, setIsBarHidden] = useState<boolean>(true);
   const [customerName, setCustomerName] = useState<string>('');
   const [orderType, setOrderType] = useState<'Pickup' | 'Delivery'>('Pickup');
   const [copiedOrder, setCopiedOrder] = useState<boolean>(false);
 
   const lenis = useLenis();
+
+  // The hero CTA and the builder's own summary bar live at the bottom of the
+  // screen, so the mobile order bar steps aside while either one is there.
+  useEffect(() => {
+    const covering = new Set<Element>();
+    const observer = new IntersectionObserver(
+      (entries) => {
+        entries.forEach((e) => (e.isIntersecting ? covering.add(e.target) : covering.delete(e.target)));
+        setIsBarHidden(covering.size > 0);
+      },
+      { rootMargin: '-88% 0px 0px 0px' }
+    );
+    ['top', 'builder'].forEach((id) => {
+      const el = document.getElementById(id);
+      if (el) observer.observe(el);
+    });
+    return () => observer.disconnect();
+  }, []);
+
+  // Filtering changes the page height above the scroll-linked timeline
+  useEffect(() => {
+    ScrollTrigger.refresh();
+  }, [activeCategory, vegOnly]);
 
   // Close the bag on Escape and stop the page scrolling behind it
   useEffect(() => {
@@ -480,11 +509,10 @@ export default function HealthyBreakPage() {
   const isFullGrid = activeCategory === 'All' && !vegOnly;
 
   const builderGroups = [
-    { title: 'Bread', hint: 'Pick one', options: BREAD_OPTIONS, picked: [selectedBread], pick: setSelectedBread, max: 1 },
-    { title: 'Protein', hint: 'Pick one', options: PROTEIN_OPTIONS, picked: [selectedProtein], pick: setSelectedProtein, max: 1 },
+    { title: 'Bread', options: BREAD_OPTIONS, picked: [selectedBread], pick: setSelectedBread, max: 1 },
+    { title: 'Protein', options: PROTEIN_OPTIONS, picked: [selectedProtein], pick: setSelectedProtein, max: 1 },
     {
       title: 'Toppings',
-      hint: `${selectedToppings.length} of 4`,
       options: TOPPING_OPTIONS,
       picked: selectedToppings,
       pick: (opt: BuilderOption) => toggleMultiOption(opt, selectedToppings, setSelectedToppings, 4),
@@ -492,7 +520,6 @@ export default function HealthyBreakPage() {
     },
     {
       title: 'Dressing',
-      hint: `${selectedSauces.length} of 2`,
       options: SAUCE_OPTIONS,
       picked: selectedSauces,
       pick: (opt: BuilderOption) => toggleMultiOption(opt, selectedSauces, setSelectedSauces, 2),
@@ -501,13 +528,13 @@ export default function HealthyBreakPage() {
   ];
 
   return (
-    <div className="bg-black text-ivory selection:bg-zest selection:text-black">
+    <div className="overflow-x-clip bg-canvas text-ivory selection:bg-zest selection:text-black">
       {/* --- Navigation --- */}
       <header className="fixed inset-x-0 top-0 z-40 border-b border-zest/25 bg-black/60 backdrop-blur-md">
         <div className="mx-auto flex h-[68px] max-w-[1500px] items-center justify-between px-5 sm:px-10">
           {/* The wordmark is dark green, so it always sits on the brand lime */}
           <a href="#top" className="flex h-full items-center bg-zest px-4 sm:px-5">
-            <Image src="/logo-wordmark.png" alt="Healthy Break" width={960} height={350} loading="eager" sizes="140px" className="h-11 w-auto sm:h-12" />
+            <Image src="/brandlogo.png" alt="Healthy Break" width={960} height={350} loading="eager" sizes="140px" className="h-11 w-auto sm:h-12" />
           </a>
           <nav aria-label="Main" className="hidden gap-10 md:flex">
             {NAV_LINKS.map((link) => (
@@ -520,9 +547,10 @@ export default function HealthyBreakPage() {
             <button
               type="button"
               onClick={() => setIsCartOpen(true)}
-              className="h-11 bg-zest px-5 text-[15px] font-semibold tabular-nums text-black transition-colors hover:bg-sun"
+              className="h-11 whitespace-nowrap bg-zest px-4 text-[15px] sm:px-5 font-semibold tabular-nums text-black transition-colors hover:bg-sun"
             >
-              Order Online{cartSummary.count > 0 && ` (${cartSummary.count})`}
+              Order<span className="hidden sm:inline"> Online</span>
+              {cartSummary.count > 0 && ` (${cartSummary.count})`}
             </button>
             <button
               type="button"
@@ -551,13 +579,16 @@ export default function HealthyBreakPage() {
         <SandwichHero preOrderHref={preOrderHref} />
 
         {/* --- Signature builds --- */}
-        <section id="menu" className="relative bg-gradient-to-b from-black to-char pb-28 pt-28">
+        <section
+          id="menu"
+          className="bg-canvas bg-[radial-gradient(70%_45%_at_85%_12%,rgba(22,51,34,0.55),transparent),radial-gradient(50%_40%_at_0%_90%,rgba(217,119,6,0.07),transparent)] py-20 lg:py-28"
+        >
           <div className="mx-auto max-w-[1500px] px-5 sm:px-10">
-            <h2 className="font-display text-[clamp(3rem,8.5vw,8rem)] font-bold leading-[0.92] tracking-[-0.02em]">
+            <h2 className="font-display text-[clamp(2.75rem,8vw,7.5rem)] font-bold leading-[0.95] tracking-[-0.02em]">
               Our Signature <span className="text-zest">Builds</span>
             </h2>
 
-            <div className="mt-12 flex flex-col justify-between gap-5 border-b border-ivory/20 lg:flex-row lg:items-end">
+            <div className="mt-10 flex flex-col justify-between gap-3 border-b border-white/10 lg:mt-14 lg:flex-row lg:items-end">
               <div className="-mx-5 flex gap-7 overflow-x-auto px-5 [scrollbar-width:none] sm:mx-0 sm:px-0">
                 {CATEGORIES.map((category) => (
                   <button
@@ -565,7 +596,7 @@ export default function HealthyBreakPage() {
                     type="button"
                     aria-pressed={activeCategory === category}
                     onClick={() => setActiveCategory(category)}
-                    className={`-mb-px shrink-0 border-b-2 py-4 font-medium transition-colors ${
+                    className={`min-h-12 shrink-0 border-b-2 text-[15px] font-medium transition active:scale-95 ${
                       activeCategory === category ? 'border-zest text-zest' : 'border-transparent text-ash hover:text-ivory'
                     }`}
                   >
@@ -573,171 +604,128 @@ export default function HealthyBreakPage() {
                   </button>
                 ))}
               </div>
-              <label className="flex cursor-pointer items-center gap-3 py-4 font-medium">
+              <label className="flex min-h-12 cursor-pointer items-center gap-3 text-[15px] font-medium">
                 <input type="checkbox" checked={vegOnly} onChange={(e) => setVegOnly(e.target.checked)} className="h-5 w-5 accent-zest" />
                 Vegetarian only
               </label>
             </div>
 
-            <div className="mt-8 grid gap-3 sm:grid-cols-2 lg:auto-rows-[21rem] lg:grid-cols-4">
-              {filteredMenu.map((item, i) => {
-                const qty = getItemQty(item.id);
-                const isLead = isFullGrid && i === 0;
-                const isWide = isFullGrid && i === filteredMenu.length - 1;
-                return (
-                  <article
-                    key={item.id}
-                    className={`group relative min-h-[23rem] overflow-hidden bg-crust lg:min-h-0 ${
-                      isLead ? 'sm:col-span-2 lg:row-span-2' : isWide ? 'lg:col-span-2' : ''
-                    }`}
-                  >
-                    <Image
-                      src={item.image}
-                      alt=""
-                      fill
-                      sizes={isLead || isWide ? '(min-width: 1024px) 720px, 100vw' : '(min-width: 1024px) 360px, (min-width: 640px) 50vw, 100vw'}
-                      className="object-cover brightness-[0.68] transition duration-700 ease-out group-hover:scale-[1.07] group-hover:brightness-100"
+            {/* Phones: one featured card, then a snap carousel. Larger screens: a bento grid. */}
+            <div className={`mt-8 sm:grid sm:grid-cols-2 sm:gap-4 lg:auto-rows-[22rem] ${isFullGrid ? 'lg:grid-cols-4' : filteredMenu.length < 3 ? 'lg:grid-cols-2' : 'lg:grid-cols-3'}`}>
+              {filteredMenu.slice(0, 1).map((item) => (
+                <MenuCard
+                  key={item.id}
+                  item={item}
+                  qty={getItemQty(item.id)}
+                  onAdd={() => addMenuItemToCart(item)}
+                  onChange={(delta) => updateCartQty(item.id, delta)}
+                  size={isFullGrid ? 'lead' : 'regular'}
+                  className={`h-[27rem] ${isFullGrid ? 'sm:col-span-2 lg:row-span-2' : ''}`}
+                />
+              ))}
+              <div
+                key={`${activeCategory}-${vegOnly}`}
+                className="-mx-5 mt-4 flex snap-x snap-mandatory scroll-px-5 gap-3 overflow-x-auto px-5 pb-2 [scrollbar-width:none] sm:contents"
+              >
+                {filteredMenu.slice(1).map((item, i, rest) => {
+                  const isWide = isFullGrid && i === rest.length - 1;
+                  return (
+                    <MenuCard
+                      key={item.id}
+                      item={item}
+                      qty={getItemQty(item.id)}
+                      onAdd={() => addMenuItemToCart(item)}
+                      onChange={(delta) => updateCartQty(item.id, delta)}
+                      size={isWide ? 'wide' : 'regular'}
+                      className={`h-[23rem] w-[74vw] shrink-0 snap-start sm:w-auto ${isWide ? 'sm:col-span-2' : ''}`}
                     />
-                    <div className="absolute inset-0 bg-gradient-to-t from-black via-black/55 via-40% to-transparent" />
-                    <span
-                      role="img"
-                      aria-label={item.isVeg ? 'Vegetarian' : 'Contains egg or chicken'}
-                      className={`absolute left-4 top-4 flex h-5 w-5 items-center justify-center border-2 bg-white ${item.isVeg ? 'border-emerald-700' : 'border-rose-700'}`}
-                    >
-                      <span className={`h-2 w-2 rounded-full ${item.isVeg ? 'bg-emerald-700' : 'bg-rose-700'}`} />
-                    </span>
-                    <div className="absolute inset-x-0 bottom-0 p-5">
-                      <h3 className={`font-display font-semibold leading-[1.05] ${isLead ? 'text-4xl sm:text-5xl' : 'text-2xl'}`}>{item.name}</h3>
-                      <p className="mt-2 text-sm text-ivory/85">
-                        {item.protein}g protein, {item.calories} kcal
-                      </p>
-                      {/* Ingredients slide open on hover; always visible on touch */}
-                      <div className="grid grid-rows-[1fr] transition-[grid-template-rows] duration-500 ease-out [@media(hover:hover)]:grid-rows-[0fr] [@media(hover:hover)]:group-focus-within:grid-rows-[1fr] [@media(hover:hover)]:group-hover:grid-rows-[1fr]">
-                        <p className="overflow-hidden text-sm leading-relaxed text-ivory/85">
-                          <span className="block pt-2">{isLead || isWide ? item.description : item.ingredients.join(', ')}</span>
-                        </p>
-                      </div>
-                      <div className="mt-4 flex items-center justify-between">
-                        <span className="text-xl font-semibold tabular-nums">₹{item.price}</span>
-                        {qty === 0 ? (
-                          <button
-                            type="button"
-                            onClick={() => addMenuItemToCart(item)}
-                            aria-label={`Add ${item.name} to order`}
-                            className="h-11 bg-ivory px-5 font-semibold text-black transition-colors hover:bg-sun"
-                          >
-                            Add
-                          </button>
-                        ) : (
-                          <Stepper name={item.name} qty={qty} onChange={(delta) => updateCartQty(item.id, delta)} />
-                        )}
-                      </div>
-                    </div>
-                  </article>
-                );
-              })}
+                  );
+                })}
+              </div>
             </div>
           </div>
         </section>
 
         {/* --- Craft process --- */}
-        <section id="story" className="overflow-hidden bg-leaf py-28">
-          <div className="mx-auto max-w-[1500px] px-5 sm:px-10">
-            <h2 className="max-w-5xl font-display text-[clamp(2.6rem,6.5vw,6rem)] font-bold leading-[0.95] tracking-[-0.02em]">
-              Three days of work. <span className="text-zest">Gone in ten bites.</span>
+        <section id="story" className="bg-gradient-to-b from-canvas via-pine to-canvas py-20 lg:py-28">
+          <div className="mx-auto max-w-[1300px] px-5 sm:px-10">
+            <h2 className="font-display text-[clamp(2.5rem,6.5vw,6rem)] font-bold leading-[0.98] tracking-[-0.02em]">
+              Three days of work. <span className="text-zest lg:block">Gone in ten bites.</span>
             </h2>
-            <ol className="mt-16">
-              {CRAFT_STEPS.map((step, i) => (
-                <li key={step.title} className="grid items-center gap-x-16 gap-y-2 border-t border-ivory/15 py-10 lg:grid-cols-2">
-                  <div className={i % 2 ? 'lg:order-2' : ''}>
-                    <h3 className="font-display text-4xl font-semibold sm:text-6xl">{step.title}</h3>
-                    <p className="mt-4 max-w-md text-lg leading-relaxed text-ivory/90">{step.body}</p>
-                  </div>
-                  <div className={`relative aspect-[2.3/1] ${i % 2 ? 'lg:-ml-16' : 'lg:-mr-16'}`}>
-                    <Image src={step.image} alt="" fill sizes="(min-width: 1024px) 760px, 100vw" className="object-cover" style={{ objectPosition: step.focus }} />
-                  </div>
-                </li>
-              ))}
-            </ol>
+            <CraftTimeline steps={CRAFT_STEPS} />
           </div>
         </section>
 
         {/* --- Builder --- */}
-        <section id="builder" className="bg-zest py-24 text-black">
-          <div className="mx-auto max-w-[1500px] px-5 sm:px-10">
-            <h2 className="font-display text-[clamp(2.6rem,6.5vw,6rem)] font-bold leading-[0.95] tracking-[-0.02em]">Build your own break</h2>
-            <div className="mt-12 grid gap-x-8 gap-y-12 sm:grid-cols-2 xl:grid-cols-4">
-              {builderGroups.map((group) => (
-                <fieldset key={group.title} className="min-w-0">
-                  <legend className="flex w-full items-baseline justify-between border-b-2 border-black pb-3">
-                    <span className="font-display text-2xl font-bold">{group.title}</span>
-                    <span className="text-sm font-medium">{group.hint}</span>
-                  </legend>
-                  {group.options.map((opt) => {
-                    const active = group.picked.some((p) => p.id === opt.id);
-                    const full = !active && group.max > 1 && group.picked.length >= group.max;
-                    return (
-                      <button
-                        key={opt.id}
-                        type="button"
-                        aria-pressed={active}
-                        disabled={full}
-                        onClick={() => group.pick(opt)}
-                        className={`flex w-full items-center justify-between gap-3 border-b border-black/25 px-3 py-3.5 text-left font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-50 ${
-                          active ? 'bg-black text-ivory' : 'enabled:hover:bg-black/10'
-                        }`}
-                      >
-                        <span>{opt.name}</span>
-                        <span className="tabular-nums">₹{opt.price}</span>
-                      </button>
-                    );
-                  })}
-                </fieldset>
-              ))}
+        <section
+          id="builder"
+          className="bg-canvas bg-[radial-gradient(60%_50%_at_15%_20%,rgba(68,84,28,0.35),transparent),radial-gradient(55%_55%_at_90%_80%,rgba(22,51,34,0.6),transparent)] py-20 lg:py-28"
+        >
+          <div className="mx-auto max-w-[1500px] px-3 sm:px-10">
+            <div className="px-2 sm:px-0">
+              <h2 className="font-display text-[clamp(2.5rem,6.5vw,6rem)] font-bold leading-[0.98] tracking-[-0.02em]">
+                Build your own <span className="text-zest">break</span>
+              </h2>
             </div>
-            <div className="mt-14 flex flex-col justify-between gap-6 lg:flex-row lg:items-center">
-              <p className="text-xl font-medium tabular-nums" aria-live="polite">
-                {customTotals.protein}g protein, {customTotals.calories} kcal, {customTotals.carbs}g carbs
-              </p>
-              <button
-                type="button"
-                onClick={addCustomSandwichToCart}
-                className="bg-black px-10 py-5 text-lg font-semibold tabular-nums text-ivory transition-colors hover:bg-ivory hover:text-black"
-              >
-                {builderAddedFlash ? 'Added to your order' : `Add for ₹${customTotals.price}`}
-              </button>
-            </div>
+            <BreakBuilder groups={builderGroups} totals={customTotals} added={builderAddedFlash} onAdd={addCustomSandwichToCart} />
           </div>
         </section>
 
         {/* --- Locations --- */}
-        <section id="locations" className="bg-black py-28">
-          <div className="mx-auto grid max-w-[1500px] items-end gap-12 px-5 sm:px-10 lg:grid-cols-[1.6fr_1fr]">
-            <h2 className="font-display text-[clamp(2.6rem,6.5vw,6rem)] font-bold leading-[0.95] tracking-[-0.02em]">
-              Find the grill on <span className="text-zest">Fatehabad Road</span>
-            </h2>
-            <div className="text-lg leading-relaxed">
-              <p>{SHOP_ADDRESS}</p>
-              <p className="text-ash">{SHOP_HOURS}</p>
-              <a href={`tel:+${WHATSAPP_NUMBER}`} className="mt-4 inline-block font-semibold tabular-nums text-zest hover:underline">
-                {phoneDisplay}
+        <section
+          id="locations"
+          className="bg-canvas bg-[radial-gradient(50%_60%_at_80%_50%,rgba(22,51,34,0.45),transparent)] py-20 lg:py-28"
+        >
+          <div className="mx-auto grid max-w-[1500px] items-center gap-12 px-5 sm:px-10 lg:grid-cols-2 lg:gap-20">
+            <div>
+              <h2 className="font-display text-[clamp(2.5rem,5.4vw,5rem)] font-bold leading-[1] tracking-[-0.02em]">
+                Find the grill on <span className="text-zest">Fatehabad Road</span>
+              </h2>
+              <dl className="mt-10 divide-y divide-white/10 border-y border-white/10 text-base lg:text-lg">
+                {[
+                  { label: 'Address', value: SHOP_ADDRESS },
+                  { label: 'Hours', value: SHOP_HOURS },
+                ].map((row) => (
+                  <div key={row.label} className="grid grid-cols-[5.5rem_1fr] gap-4 py-4">
+                    <dt className="text-ash">{row.label}</dt>
+                    <dd>{row.value}</dd>
+                  </div>
+                ))}
+                <div className="grid grid-cols-[5.5rem_1fr] items-center gap-4 py-1.5">
+                  <dt className="text-ash">Phone</dt>
+                  <dd>
+                    <a href={`tel:+${WHATSAPP_NUMBER}`} className="inline-flex min-h-11 items-center tabular-nums hover:text-zest">
+                      {phoneDisplay}
+                    </a>
+                  </dd>
+                </div>
+              </dl>
+              <a
+                href={DIRECTIONS_URL}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="mt-8 inline-flex min-h-13 items-center gap-2.5 rounded-xl bg-zest px-7 font-bold text-black transition hover:bg-sun active:scale-95"
+              >
+                <Navigation className="h-[18px] w-[18px]" />
+                Get Directions
               </a>
             </div>
+            <MapPreview />
           </div>
         </section>
       </main>
 
       {/* --- Footer --- */}
-      <footer className="bg-zest pb-10 text-black pt-16">
+      <footer className={`border-t border-white/10 bg-canvas pt-16 lg:pt-20 ${cartSummary.count > 0 ? 'pb-28 md:pb-10' : 'pb-10'}`}>
         <div className="mx-auto max-w-[1500px] px-5 sm:px-10">
-          <div className="grid gap-12 md:grid-cols-3">
+          <div className="grid gap-12 lg:grid-cols-[1fr_1fr_1.4fr]">
             <div>
               <h2 className="font-semibold">Opening hours</h2>
-              <p className="mt-3 text-black/80">{SHOP_HOURS}</p>
+              <p className="mt-4 text-ash">{SHOP_HOURS}</p>
             </div>
             <div>
               <h2 className="font-semibold">Follow us</h2>
-              <div className="mt-3 flex gap-2">
+              <div className="mt-4 flex gap-3">
                 {SOCIAL_LINKS.map((social) => (
                   <a
                     key={social.label}
@@ -745,7 +733,7 @@ export default function HealthyBreakPage() {
                     target="_blank"
                     rel="noopener noreferrer"
                     aria-label={social.label}
-                    className="flex h-11 w-11 items-center justify-center border border-black/60 transition-colors hover:bg-black hover:text-zest"
+                    className="flex h-12 w-12 items-center justify-center rounded-xl border border-white/15 transition hover:border-zest hover:text-zest active:scale-95"
                   >
                     <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
                       <path d={social.path} />
@@ -758,7 +746,7 @@ export default function HealthyBreakPage() {
               <label htmlFor="newsletter" className="font-semibold">
                 New builds, first
               </label>
-              <div className="mt-3 flex">
+              <div className="mt-4 flex flex-col gap-3 sm:flex-row">
                 <input
                   id="newsletter"
                   name="email"
@@ -766,32 +754,53 @@ export default function HealthyBreakPage() {
                   required
                   autoComplete="email"
                   placeholder="you@example.com"
-                  className="h-12 min-w-0 flex-1 border border-black/60 bg-transparent px-4 placeholder:text-black/80"
+                  className="h-12 min-w-0 rounded-xl border border-white/20 bg-white/[0.03] px-4 text-base placeholder:text-ash sm:flex-1"
                 />
-                <button type="submit" className="bg-black px-5 font-semibold text-ivory transition-colors hover:bg-leaf">
+                <button type="submit" className="h-12 rounded-xl border border-zest px-7 font-semibold text-zest transition hover:bg-zest hover:text-black active:scale-95">
                   Sign up
                 </button>
               </div>
-              <p className="mt-2 text-sm text-black/80">Opens WhatsApp to confirm with us.</p>
+              <p className="mt-3 text-sm text-ash">Opens WhatsApp to confirm with us.</p>
             </form>
           </div>
-          <Image src="/logo-wordmark.png" alt="Healthy Break" width={960} height={350} sizes="(min-width: 1024px) 900px, 92vw" className="mx-auto mt-20 h-auto w-full max-w-[900px]" />
-          <p className="mt-10 text-sm text-black/80">
-            © {new Date().getFullYear()} {BRAND}
+
+          <p className="mt-20 whitespace-nowrap font-display text-[12.6vw] sm:text-[13.2vw] font-bold leading-none tracking-[-0.03em] text-zest min-[1500px]:text-[204px]">
+            {BRAND}
           </p>
+          <div className="mt-10 flex items-center justify-between gap-6 border-t border-white/10 pt-8">
+            <a href="#top" className="rounded-xl bg-zest px-4 py-2.5 transition active:scale-95">
+              <Image src="/logo-wordmark.png" alt="Healthy Break, back to top" width={960} height={350} sizes="140px" className="h-11 w-auto" />
+            </a>
+            <p className="text-right text-sm text-ash">
+              © {new Date().getFullYear()} {BRAND}
+            </p>
+          </div>
         </div>
       </footer>
+
+      {/* --- Mobile order bar --- */}
+      {cartSummary.count > 0 && !isCartOpen && !isBarHidden && (
+        <button
+          type="button"
+          onClick={() => setIsCartOpen(true)}
+          className="fixed inset-x-4 bottom-4 z-30 flex min-h-14 items-center gap-3 rounded-2xl border border-zest/40 bg-[#0a100c]/95 pl-4 pr-5 font-semibold shadow-[0_12px_40px_rgba(0,0,0,0.7)] backdrop-blur-xl transition active:scale-95 md:hidden"
+        >
+          <span className="flex h-7 min-w-7 items-center justify-center rounded-full bg-berry px-2 text-sm tabular-nums text-white">{cartSummary.count}</span>
+          View order
+          <span className="ml-auto text-lg font-bold tabular-nums text-zest">₹{cartSummary.subtotal}</span>
+        </button>
+      )}
 
       {/* --- Order drawer --- */}
       {isCartOpen && (
         <div className="fixed inset-0 z-50 flex justify-end" data-lenis-prevent>
           <div onClick={() => setIsCartOpen(false)} className="fixed inset-0 bg-black/75" />
-          <aside role="dialog" aria-modal="true" aria-labelledby="bag-title" className="drawer-in relative flex h-full w-full max-w-md flex-col bg-char">
-            <div className="flex items-center justify-between border-b border-ivory/15 px-6 py-5">
+          <aside role="dialog" aria-modal="true" aria-labelledby="bag-title" className="drawer-in relative flex h-full w-full max-w-md flex-col bg-[#0b100d]">
+            <div className="flex items-center justify-between border-b border-white/10 px-6 py-5">
               <h2 id="bag-title" className="font-display text-3xl font-bold">
                 Your order
               </h2>
-              <button type="button" autoFocus onClick={() => setIsCartOpen(false)} aria-label="Close order" className="flex h-11 w-11 items-center justify-center hover:text-zest">
+              <button type="button" autoFocus onClick={() => setIsCartOpen(false)} aria-label="Close order" className="flex h-11 w-11 items-center justify-center transition active:scale-95 hover:text-zest">
                 <X className="h-6 w-6" />
               </button>
             </div>
@@ -800,14 +809,14 @@ export default function HealthyBreakPage() {
               <div className="flex flex-1 flex-col items-start justify-center px-6">
                 <p className="font-display text-3xl font-semibold leading-tight">Nothing on the grill yet.</p>
                 <p className="mt-3 text-ash">Add a signature build, or build your own.</p>
-                <a href="#menu" onClick={() => setIsCartOpen(false)} className="mt-7 bg-zest px-7 py-4 font-semibold text-black hover:bg-sun">
+                <a href="#menu" onClick={() => setIsCartOpen(false)} className="mt-7 rounded-xl bg-zest transition active:scale-95 px-7 py-4 font-semibold text-black hover:bg-sun">
                   View Menu
                 </a>
               </div>
             ) : (
               <>
                 <div className="flex-1 overflow-y-auto px-6">
-                  <ul className="divide-y divide-ivory/15">
+                  <ul className="divide-y divide-white/10">
                     {cart.map((item) => (
                       <li key={item.id} className="py-5">
                         <div className="flex justify-between gap-4 text-lg font-semibold">
@@ -817,22 +826,22 @@ export default function HealthyBreakPage() {
                         {item.details && <p className="mt-1 text-sm leading-relaxed text-ash">{item.details}</p>}
                         <div className="mt-3 flex items-center justify-between">
                           <Stepper name={item.name} qty={item.qty} onChange={(delta) => updateCartQty(item.id, delta)} />
-                          <button type="button" onClick={() => updateCartQty(item.id, -item.qty)} aria-label={`Remove ${item.name}`} className="flex h-11 w-11 items-center justify-center text-ash hover:text-zest">
+                          <button type="button" onClick={() => updateCartQty(item.id, -item.qty)} aria-label={`Remove ${item.name}`} className="flex h-11 w-11 items-center justify-center transition active:scale-95 text-ash hover:text-zest">
                             <Trash2 className="h-5 w-5" />
                           </button>
                         </div>
                       </li>
                     ))}
                   </ul>
-                  <div className="border-t border-ivory/15 py-6">
-                    <div className="grid grid-cols-2">
+                  <div className="border-t border-white/10 py-6">
+                    <div className="grid grid-cols-2 gap-2">
                       {(['Pickup', 'Delivery'] as const).map((mode) => (
                         <button
                           key={mode}
                           type="button"
                           aria-pressed={orderType === mode}
                           onClick={() => setOrderType(mode)}
-                          className={`border border-ivory/30 py-3 font-semibold ${orderType === mode ? 'bg-ivory text-black' : 'hover:text-zest'}`}
+                          className={`rounded-xl border border-white/20 py-3 transition active:scale-95 font-semibold ${orderType === mode ? 'border-zest bg-zest/10 text-zest' : 'hover:border-white/40'}`}
                         >
                           {mode}
                         </button>
@@ -845,19 +854,19 @@ export default function HealthyBreakPage() {
                         value={customerName}
                         onChange={(e) => setCustomerName(e.target.value)}
                         autoComplete="name"
-                        className="mt-2 h-12 w-full border border-ivory/40 bg-transparent px-4 text-base"
+                        className="mt-2 h-12 w-full rounded-xl border border-white/20 bg-white/[0.03] px-4 text-base"
                       />
                     </label>
                   </div>
                 </div>
-                <div className="border-t border-ivory/15 px-6 py-5">
+                <div className="border-t border-white/10 px-6 py-5">
                   <div className="mb-4 flex items-center justify-between">
                     <p className="text-2xl font-semibold tabular-nums">₹{cartSummary.subtotal}</p>
-                    <button type="button" onClick={handleCopyOrder} className="py-2 text-sm font-medium text-ash hover:text-ivory">
+                    <button type="button" onClick={handleCopyOrder} className="min-h-11 text-sm transition active:scale-95 font-medium text-ash hover:text-ivory">
                       {copiedOrder ? 'Copied' : 'Copy order'}
                     </button>
                   </div>
-                  <button type="button" onClick={handleWhatsAppCheckout} className="w-full bg-zest py-4 text-lg font-semibold text-black transition-colors hover:bg-sun">
+                  <button type="button" onClick={handleWhatsAppCheckout} className="w-full rounded-xl bg-zest transition active:scale-95 py-4 text-lg font-semibold text-black hover:bg-sun">
                     Order on WhatsApp
                   </button>
                 </div>
@@ -870,16 +879,106 @@ export default function HealthyBreakPage() {
   );
 }
 
+interface MenuCardProps {
+  item: MenuItem;
+  qty: number;
+  onAdd: () => void;
+  onChange: (delta: number) => void;
+  size: 'lead' | 'wide' | 'regular';
+  className: string;
+}
+
+function MenuCard({ item, qty, onAdd, onChange, size, className }: MenuCardProps) {
+  return (
+    <article
+      className={`group relative overflow-hidden rounded-2xl border border-white/[0.08] bg-crust transition duration-500 hover:border-zest/50 hover:shadow-[0_0_45px_-8px_rgba(185,226,96,0.35)] lg:h-auto ${className}`}
+    >
+      <Image
+        src={item.image}
+        alt=""
+        fill
+        sizes={size === 'regular' ? '(min-width: 1024px) 480px, (min-width: 640px) 50vw, 92vw' : '(min-width: 1024px) 720px, 100vw'}
+        className="object-cover brightness-[0.75] transition duration-700 ease-out group-hover:scale-105 group-hover:brightness-90"
+      />
+      <div className="absolute inset-0 bg-gradient-to-t from-[#050706] via-[#050706]/75 via-45% to-transparent to-85%" />
+      <span
+        role="img"
+        aria-label={item.isVeg ? 'Vegetarian' : 'Contains egg or chicken'}
+        className={`absolute left-4 top-4 flex h-5 w-5 items-center justify-center rounded border-2 bg-white ${item.isVeg ? 'border-emerald-700' : 'border-rose-700'}`}
+      >
+        <span className={`h-2 w-2 rounded-full ${item.isVeg ? 'bg-emerald-700' : 'bg-rose-700'}`} />
+      </span>
+      <div className="absolute inset-x-0 bottom-0 p-5">
+        <h3 className={`font-display font-semibold leading-[1.08] ${size === 'lead' ? 'text-4xl lg:text-5xl' : 'text-2xl'}`}>{item.name}</h3>
+        <div className="mt-3 flex flex-wrap gap-2 text-sm">
+          <span className="rounded-lg border border-white/15 bg-black/50 px-2.5 py-1">{item.protein}g protein</span>
+          <span className="rounded-lg border border-white/15 bg-black/50 px-2.5 py-1">{item.calories} kcal</span>
+        </div>
+        {/* Ingredients slide open on hover; always visible on touch */}
+        <div className="grid grid-rows-[1fr] transition-[grid-template-rows] duration-500 ease-out [@media(hover:hover)]:grid-rows-[0fr] [@media(hover:hover)]:group-focus-within:grid-rows-[1fr] [@media(hover:hover)]:group-hover:grid-rows-[1fr]">
+          <p className="overflow-hidden text-sm leading-relaxed text-ivory/85">
+            <span className="block pt-3">{size === 'regular' ? item.ingredients.join(', ') : item.description}</span>
+          </p>
+        </div>
+        <div className="mt-4 flex items-center justify-between">
+          <span className="text-2xl font-bold tabular-nums">₹{item.price}</span>
+          {qty === 0 ? (
+            <button
+              type="button"
+              onClick={onAdd}
+              aria-label={`Add ${item.name} to order`}
+              className="min-h-11 rounded-xl bg-zest px-6 font-bold text-black transition hover:bg-sun active:scale-95"
+            >
+              Add
+            </button>
+          ) : (
+            <Stepper name={item.name} qty={qty} onChange={onChange} />
+          )}
+        </div>
+      </div>
+    </article>
+  );
+}
+
 function Stepper({ name, qty, onChange }: { name: string; qty: number; onChange: (delta: number) => void }) {
   return (
-    <div className="flex h-11 items-center bg-berry text-white">
-      <button type="button" onClick={() => onChange(-1)} aria-label={`Decrease quantity of ${name}`} className="flex h-11 w-11 items-center justify-center hover:bg-black/15">
+    <div className="flex h-11 items-center rounded-xl border border-zest bg-[#0d1410] text-zest">
+      <button type="button" onClick={() => onChange(-1)} aria-label={`Decrease quantity of ${name}`} className="flex h-11 w-11 items-center justify-center transition hover:text-sun active:scale-95">
         <Minus className="h-4 w-4" />
       </button>
-      <span className="min-w-6 text-center font-semibold tabular-nums">{qty}</span>
-      <button type="button" onClick={() => onChange(1)} aria-label={`Increase quantity of ${name}`} className="flex h-11 w-11 items-center justify-center hover:bg-black/15">
+      <span className="min-w-6 text-center font-bold tabular-nums text-ivory">{qty}</span>
+      <button type="button" onClick={() => onChange(1)} aria-label={`Increase quantity of ${name}`} className="flex h-11 w-11 items-center justify-center transition hover:text-sun active:scale-95">
         <Plus className="h-4 w-4" />
       </button>
     </div>
+  );
+}
+
+/** Stylised, not to scale: only Fatehabad Road is named because the full address isn't public yet. */
+function MapPreview() {
+  return (
+    <svg
+      viewBox="0 0 640 480"
+      role="img"
+      aria-label="Stylised map with Healthy Break marked on Fatehabad Road, Agra"
+      className="h-auto w-full rounded-3xl border border-white/10 bg-[#0a100c]"
+    >
+      <g fill="none" stroke="#ffffff" strokeOpacity="0.07" strokeWidth="7">
+        <path d="M-10 90 L210 60 L420 -10 M-10 210 L160 190 L330 60 L380 -10 M90 490 L160 190 L130 -10 M250 490 L270 330 L210 60 M430 490 L400 270 L330 60 M560 490 L520 200 L540 -10 M-10 430 L250 420 L430 440 L650 400 M400 130 L650 90" />
+      </g>
+      <path d="M-10 390 C120 350 200 345 290 300 S480 190 650 170" fill="none" stroke="#b9e260" strokeOpacity="0.14" strokeWidth="26" />
+      <path id="fatehabad-road" d="M-10 390 C120 350 200 345 290 300 S480 190 650 170" fill="none" stroke="#b9e260" strokeWidth="3" />
+      <text fill="#f6f9ec" fontSize="19" fontWeight="600" dy="-20">
+        <textPath href="#fatehabad-road" startOffset="62%">
+          Fatehabad Road
+        </textPath>
+      </text>
+      <circle cx="290" cy="300" r="54" fill="#b9e260" fillOpacity="0.12" />
+      <path d="M290 300 C268 268 258 254 258 236 A32 32 0 1 1 322 236 C322 254 312 268 290 300Z" fill="#b9e260" />
+      <circle cx="290" cy="236" r="12" fill="#0a100c" />
+      <text x="290" y="386" textAnchor="middle" fill="#b9e260" fontSize="24" fontWeight="700">
+        Healthy Break
+      </text>
+    </svg>
   );
 }

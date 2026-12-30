@@ -7,21 +7,29 @@
   --color-leaf: #2e5d41;
   --color-sun: #f4ea31;
   --color-berry: #e01059;
+  --color-canvas: #070908;
+  --color-pine: #0f1f16;
   --color-ivory: #f6f9ec;
   --color-ash: #adbba6;
-  --color-char: #0d1c13;
-  --color-crust: #1d3a29;
+  --color-crust: #121a15;
 }
 
 @theme inline {
-  --font-sans: var(--font-archivo);
+  --font-sans: var(--font-jakarta);
   --font-display: var(--font-bodoni);
 }
 
 body {
-  background: #000000;
+  background: var(--color-canvas);
   color: var(--color-ivory);
-  font-family: var(--font-archivo), system-ui, sans-serif;
+  font-family: var(--font-jakarta), system-ui, sans-serif;
+}
+
+/* Room under the fixed header when jumping to a section on phones */
+@media (max-width: 1023px) {
+  main section[id]:not(#top) {
+    scroll-margin-top: 1.5rem;
+  }
 }
 
 :focus-visible {

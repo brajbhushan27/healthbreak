@@ -1,11 +1,11 @@
 import type { Metadata } from "next";
-import { Archivo, Bodoni_Moda } from "next/font/google";
+import { Bodoni_Moda, Plus_Jakarta_Sans } from "next/font/google";
 import SmoothScroll from "./component/SmoothScroll";
 import "./globals.css";
 
-const archivo = Archivo({
+const jakarta = Plus_Jakarta_Sans({
   subsets: ["latin", "latin-ext"],
-  variable: "--font-archivo",
+  variable: "--font-jakarta",
   display: "swap",
 });
 
@@ -25,7 +25,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html
       lang="en"
-      className={`${archivo.variable} ${bodoni.variable} antialiased`}
+      className={`${jakarta.variable} ${bodoni.variable} antialiased`}
     >
       <body>
         <SmoothScroll />
